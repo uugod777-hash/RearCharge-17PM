@@ -894,7 +894,7 @@ public class ChargingService extends Service implements SensorEventListener {
         // so the app cannot be closed that way, and this callback will not be reached.
         if (prefs != null && prefs.getBoolean("charging_animation_enabled", true)) {
             try {
-                android.content.ContextCompat.startForegroundService(this, new Intent(this, ChargingService.class));
+                androidx.core.content.ContextCompat.startForegroundService(this, new Intent(this, ChargingService.class));
             } catch (RuntimeException error) {
                 Log.w(TAG, "Unable to re-request charging monitor after task removal", error);
             }
