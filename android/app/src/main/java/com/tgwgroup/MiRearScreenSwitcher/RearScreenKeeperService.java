@@ -274,7 +274,8 @@ public class RearScreenKeeperService extends Service implements SensorEventListe
     }
     public static Notification createServiceNotification(Context context) {
         createChannel(context);
-        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class),
+        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setContentTitle(context.getString(R.string.notif_kernel_service))

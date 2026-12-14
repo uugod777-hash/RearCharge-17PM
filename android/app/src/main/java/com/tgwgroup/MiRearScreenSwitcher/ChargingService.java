@@ -888,10 +888,10 @@ public class ChargingService extends Service implements SensorEventListener {
     public void onTaskRemoved(Intent rootIntent) {
         super.onTaskRemoved(rootIntent);
         Log.i(TAG, "Task removed; keeping charging monitor available");
-        // On stock Android a foreground service normally survives this. Re-requesting the
-        // service is a best-effort fallback for OEMs that tear down the service with the task.
-        // HyperOS instead force-stops the package here. MainActivity removes its own task on
-        // leave and is excluded from recents, so a normal user swipe cannot reach this path.
+        // MainActivity removes its own task on every UI leave, so this callback fires on the
+        // normal exit path while the foreground service keeps running. Re-requesting the
+        // service is only a best-effort safeguard for an OEM that tears it down with the
+        // task; it cannot recover a HyperOS package force-stop (the process is already dead).
         if (prefs != null && prefs.getBoolean("charging_animation_enabled", true)) {
             try {
                 androidx.core.content.ContextCompat.startForegroundService(this, new Intent(this, ChargingService.class));

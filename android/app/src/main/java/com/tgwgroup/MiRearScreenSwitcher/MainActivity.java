@@ -56,9 +56,10 @@ public class MainActivity extends FlutterActivity {
     @Override public void onStop() {
         super.onStop();
         if (isFinishing() || isChangingConfigurations()) return;
-        // The dashboard UI is only needed for setup. Remove its task whenever it is left:
-        // HyperOS treats a recents swipe as a package force-stop, which would also kill the
-        // foreground charging monitor. The ongoing notification remains the entry point.
+        // Remove the dashboard task whenever the UI is left: HyperOS treats a recents
+        // swipe as a package force-stop, which would also kill the foreground charging
+        // monitor. System settings links use FLAG_ACTIVITY_NEW_TASK so those screens stay
+        // open; the ongoing notification remains the way back into the dashboard.
         Log.i(TAG, "UI left; removing recents task while keeping charging service");
         finishAndRemoveTask();
     }
@@ -127,7 +128,8 @@ public class MainActivity extends FlutterActivity {
                         startActivity(new Intent(android.os.Build.VERSION.SDK_INT >= 26 ? android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS : android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                                 .setData(android.os.Build.VERSION.SDK_INT >= 26 ? null : android.net.Uri.parse("package:" + getPackageName()))
                                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())
-                                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, TemperatureNotifications.CHANNEL));
+                                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, TemperatureNotifications.CHANNEL)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                         result.success(null); break;
                     case "toggleChargingService": {
                         boolean enabled = Boolean.TRUE.equals(call.argument("enabled"));
@@ -188,8 +190,12 @@ public class MainActivity extends FlutterActivity {
                         ContextCompat.startForegroundService(this, new Intent(this, ChargingService.class).putExtra("retryDisplay", true));
                         result.success(null); break;
                     case "openAppSettings":
+                        // Settings must run in its own task: the dashboard task is removed
+                        // when the UI is left, and a task-bound Settings screen would be
+                        // removed along with it before the user can change permissions.
                         startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                android.net.Uri.parse("package:" + getPackageName())));
+                                android.net.Uri.parse("package:" + getPackageName()))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                         result.success(null); break;
                     case "getBatteryDashboard": result.success(dashboard()); break;
                     default: result.notImplemented();

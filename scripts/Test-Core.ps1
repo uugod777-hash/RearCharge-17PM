@@ -15,6 +15,7 @@ $sources += Join-Path $sourceRoot 'RearChargeChart.java'
 $sources += Join-Path $sourceRoot 'RearCameraRingStyle.java'
 $sources += Join-Path $sourceRoot 'RearCameraRingGeometry.java'
 $sources += Join-Path $sourceRoot 'Xiaomi17Models.java'
+$sources += Join-Path $sourceRoot 'RearDisplayHelper.java'
 $sources += Get-ChildItem (Join-Path $projectRoot 'tests/android-stubs') -Filter '*.java' -Recurse | ForEach-Object FullName
 $sources += Get-ChildItem (Join-Path $projectRoot 'tests') -Filter '*Test.java' | ForEach-Object FullName
 & $javac -encoding UTF-8 --release 11 -d $output $sources
@@ -54,3 +55,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Adaptive chart tests failed' }
 
 & $java -cp $output com.tgwgroup.MiRearScreenSwitcher.RearChargeTaskTest
 if ($LASTEXITCODE -ne 0) { throw 'Rear task identity tests failed' }
+
+& $java -cp $output com.tgwgroup.MiRearScreenSwitcher.RearDisplayHelperTest
+if ($LASTEXITCODE -ne 0) { throw 'Rear display parser tests failed' }

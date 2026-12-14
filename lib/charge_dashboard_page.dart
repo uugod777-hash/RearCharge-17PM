@@ -809,8 +809,8 @@ class _ChargeDashboardPageState extends State<ChargeDashboardPage>
                         const SizedBox(height: 8),
                         Text(
                           tr(
-                            'HyperOS 设置：允许锁屏显示、后台弹出界面和自启动，电量策略设为无限制。重启或清理后台后，请解锁并打开一次应用。',
-                            'HyperOS: allow lock-screen display, background pop-ups and autostart; set battery use to unrestricted. After a restart or task removal, unlock and open the app once.',
+                            'HyperOS 设置：允许锁屏显示、后台弹出界面和自启动，电量策略设为无限制。离开此页（包括打开系统设置）后界面会自动收起；重启或强制停止后，请解锁并打开一次应用。点按常驻通知可再次打开。',
+                            'HyperOS: allow lock-screen display, background pop-ups and autostart; set battery use to unrestricted. Leaving this screen (including opening system settings) closes it automatically; after a restart or force-stop, unlock and open the app once. Tap the ongoing notification to reopen.',
                           ),
                           style: const TextStyle(color: _muted, height: 1.5),
                         ),

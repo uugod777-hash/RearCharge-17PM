@@ -169,7 +169,7 @@ public class TaskService extends ITaskService.Stub {
         // The full OEM dump can exceed the bounded command-output limit. The viewport list
         // contains the logical-to-physical mapping; a filtered, non-empty result is required.
         String viewports = executeShellCommandWithResult(
-                "dumpsys display | grep -F 'mViewports='");
+                "dumpsys display | grep -iF 'mViewports='");
         String physicalId = PhysicalDisplayId.fromDump(viewports, 1);
         if (physicalId == null) Log.w(TAG, "No unique physical ID for rear display");
         return physicalId;

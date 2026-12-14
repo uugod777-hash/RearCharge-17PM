@@ -27,7 +27,8 @@ final class TemperatureNotifications {
     }
     static boolean post(Context context, double temperature, boolean test) {
         if (!allowed(context)) return false;
-        PendingIntent open = PendingIntent.getActivity(context, 2, new Intent(context, MainActivity.class),
+        PendingIntent open = PendingIntent.getActivity(context, 2, new Intent(context, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_charge_monochrome).setContentIntent(open)

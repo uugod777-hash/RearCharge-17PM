@@ -74,8 +74,10 @@ public class RearDisplayHelper {
         try {
             // 完整 dumpsys display 在 17PM 上约 330 KB，超过 TaskService 的 256 KB 输出上限；
             // 只保留解析所需的视口、DisplayDeviceInfo 和 cutout/density 行（约 20 KB）。
+            // 过滤必须大小写不敏感：不同 HyperOS 版本可能输出 cutout / Cutout、
+            // mDisplayCutout= 等形式；漏掉 cutout 行会让 296px 的后备值被清零。
             String result = taskService.executeShellCommandWithResult(
-                    "dumpsys display | grep -E 'mViewports=|DisplayDeviceInfo|density |cutout'");
+                    "dumpsys display | grep -iE 'mViewports=|DisplayDeviceInfo|density |cutout'");
             if (result == null || result.isEmpty()) {
                 Log.w(TAG, "⚠️ dumpsys display返回为空，使用默认背屏信息");
                 return info;
@@ -176,21 +178,30 @@ public class RearDisplayHelper {
                 display1Block = ""; // 不回退到全文，避免误匹配主屏数据
             }
             
+            if (display1Block.isEmpty()) {
+                Log.w(TAG, "⚠️ 未找到 Display 1 的 DisplayDeviceInfo，保留构造时的分辨率/DPI/cutout 后备值");
+                return;
+            }
+
             // 解析DPI（从DisplayDeviceInfo区块）
             // 格式: density 450
-            if (!display1Block.isEmpty()) {
-                Pattern dpiPattern = Pattern.compile("density\\s+(\\d+)");
-                Matcher dpiMatcher = dpiPattern.matcher(display1Block);
-                if (dpiMatcher.find()) {
-                    info.densityDpi = Integer.parseInt(dpiMatcher.group(1));
-                    Log.d(TAG, "✓ 解析DPI: " + info.densityDpi);
-                }
+            Pattern dpiPattern = Pattern.compile("density\\s+(\\d+)");
+            Matcher dpiMatcher = dpiPattern.matcher(display1Block);
+            if (dpiMatcher.find()) {
+                info.densityDpi = Integer.parseInt(dpiMatcher.group(1));
+                Log.d(TAG, "✓ 解析DPI: " + info.densityDpi);
             }
             
             // 解析Cutout（MIUI特殊格式）
             // 格式: DisplayCutout{insets=Rect(296, 0 - 0, 0)
             // 注意：MIUI用 "top - right" 而不是 "top, right"
-            info.cutout = parseCutoutFromDumpsys(display1Block);
+            // 只有确实解析到才覆盖构造时的后备值；过滤/格式变化不能把 296px 清零。
+            Rect parsedCutout = parseCutoutFromDumpsys(display1Block);
+            if (parsedCutout != null) {
+                info.cutout = parsedCutout;
+            } else {
+                Log.w(TAG, "⚠️ 未解析到 Cutout，保留后备值: " + info.cutout);
+            }
             
         } catch (Exception e) {
             Log.e(TAG, "❌ 解析背屏信息异常", e);
@@ -198,11 +209,10 @@ public class RearDisplayHelper {
     }
     
     /**
-     * 解析Cutout信息（MIUI特殊格式）
+     * 解析Cutout信息（MIUI特殊格式）。
+     * @return 解析到的 cutout；区块里没有可识别 cutout 时返回 null，让调用方保留后备值
      */
     private static Rect parseCutoutFromDumpsys(String display1Block) {
-        Rect cutout = new Rect(0, 0, 0, 0);
-        
         try {
             // 🔍 查找所有包含 "Cutout" 或 "cutout" 的行
             String[] lines = display1Block.split("\n");
@@ -229,10 +239,11 @@ public class RearDisplayHelper {
             Matcher miuiMatcher = miuiPattern.matcher(display1Block);
             
             if (miuiMatcher.find()) {
-                cutout.left = Integer.parseInt(miuiMatcher.group(1));
-                cutout.top = Integer.parseInt(miuiMatcher.group(2));
-                cutout.right = Integer.parseInt(miuiMatcher.group(3));
-                cutout.bottom = Integer.parseInt(miuiMatcher.group(4));
+                Rect cutout = new Rect(
+                    Integer.parseInt(miuiMatcher.group(1)),
+                    Integer.parseInt(miuiMatcher.group(2)),
+                    Integer.parseInt(miuiMatcher.group(3)),
+                    Integer.parseInt(miuiMatcher.group(4)));
                 Log.d(TAG, String.format("✓ 解析Cutout(MIUI格式): left=%d, top=%d, right=%d, bottom=%d",
                     cutout.left, cutout.top, cutout.right, cutout.bottom));
                 return cutout;
@@ -243,10 +254,11 @@ public class RearDisplayHelper {
             Matcher standardMatcher = standardPattern.matcher(display1Block);
             
             if (standardMatcher.find()) {
-                cutout.left = Integer.parseInt(standardMatcher.group(1));
-                cutout.top = Integer.parseInt(standardMatcher.group(2));
-                cutout.right = Integer.parseInt(standardMatcher.group(3));
-                cutout.bottom = Integer.parseInt(standardMatcher.group(4));
+                Rect cutout = new Rect(
+                    Integer.parseInt(standardMatcher.group(1)),
+                    Integer.parseInt(standardMatcher.group(2)),
+                    Integer.parseInt(standardMatcher.group(3)),
+                    Integer.parseInt(standardMatcher.group(4)));
                 Log.d(TAG, String.format("✓ 解析Cutout(标准格式): left=%d, top=%d, right=%d, bottom=%d",
                     cutout.left, cutout.top, cutout.right, cutout.bottom));
                 return cutout;
@@ -260,13 +272,13 @@ public class RearDisplayHelper {
                 Log.d(TAG, "🔍 找到Cutout但格式未识别，Rect内容: " + rectContent);
             }
             
-            Log.d(TAG, "ℹ️ 未找到可识别的Cutout信息，使用默认值(0,0,0,0)");
+            Log.d(TAG, "ℹ️ 未找到可识别的Cutout信息，保留构造时的后备值");
             
         } catch (Exception e) {
             Log.e(TAG, "❌ 解析Cutout异常", e);
         }
         
-        return cutout;
+        return null;
     }
 }
 

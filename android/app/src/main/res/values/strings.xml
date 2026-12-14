@@ -20,5 +20,5 @@
     <string name="notif_kernel_service">背屏充电内核服务</string>
     <string name="notif_running_on_rear">正在背屏运行</string>
     <string name="notif_click_to_return">点击将 %s 切换回主屏</string>
-    <string name="notif_mrss_running">背屏充电目前正在运行</string>
+    <string name="notif_mrss_running">正在监测电池状态 · 点按打开设置</string>
 </resources>

@@ -10,10 +10,10 @@ import android.util.Log;
  * Brings the charging monitor up without the user having to keep the Flutter UI open.
  *
  * <p>HyperOS's recents swipe performs a package force-stop, which cancels alarms and puts the
- * package into the stopped state; no app-side callback can recover from that. MainActivity is
- * therefore excluded from recents so the normal way of "closing" the app does not force-stop
- * it. This receiver then keeps the monitor available across reboots, package updates and
- * charger connections.</p>
+ * package into the stopped state; no app-side callback can recover from that. MainActivity
+ * removes its own recents task when the UI is left, so the normal way of "closing" the app
+ * does not expose that swipe target. This receiver then keeps the monitor available across
+ * reboots, package updates and charger connections.</p>
  */
 public class ChargingAutoStartReceiver extends BroadcastReceiver {
     private static final String TAG = "ChargingAutoStart";
