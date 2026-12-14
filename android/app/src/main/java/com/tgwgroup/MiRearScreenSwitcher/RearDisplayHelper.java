@@ -72,8 +72,10 @@ public class RearDisplayHelper {
         }
         
         try {
-            // 执行 dumpsys display 命令
-            String result = taskService.executeShellCommandWithResult("dumpsys display");
+            // 完整 dumpsys display 在 17PM 上约 330 KB，超过 TaskService 的 256 KB 输出上限；
+            // 只保留解析所需的视口、DisplayDeviceInfo 和 cutout/density 行（约 20 KB）。
+            String result = taskService.executeShellCommandWithResult(
+                    "dumpsys display | grep -E 'mViewports=|DisplayDeviceInfo|density |cutout'");
             if (result == null || result.isEmpty()) {
                 Log.w(TAG, "⚠️ dumpsys display返回为空，使用默认背屏信息");
                 return info;

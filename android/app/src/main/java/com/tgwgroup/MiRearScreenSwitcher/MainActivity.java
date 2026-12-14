@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import io.flutter.embedding.android.FlutterActivity;
@@ -19,6 +20,7 @@ import java.util.Map;
 import rikka.shizuku.Shizuku;
 
 public class MainActivity extends FlutterActivity {
+    private static final String TAG = "RearCharge17PM";
     private MethodChannel channel;
     private final SupportCodeSaver supportCodeSaver = new SupportCodeSaver(this);
     private final Shizuku.OnBinderReceivedListener received = this::permissionChanged;
@@ -43,6 +45,22 @@ public class MainActivity extends FlutterActivity {
         stopService(new Intent(this, AlwaysWakeUpService.class));
         stopService(new Intent(this, NotificationService.class));
         stopService(new Intent(this, RearScreenKeeperService.class));
+        // Start the monitor independently of Flutter's first method-channel round trip, so
+        // leaving the UI immediately after launch cannot skip the foreground service.
+        try {
+            ContextCompat.startForegroundService(this, new Intent(this, ChargingService.class));
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Charging service could not start from UI", error);
+        }
+    }
+    @Override public void onStop() {
+        super.onStop();
+        if (isFinishing() || isChangingConfigurations()) return;
+        // The dashboard UI is only needed for setup. Remove its task whenever it is left:
+        // HyperOS treats a recents swipe as a package force-stop, which would also kill the
+        // foreground charging monitor. The ongoing notification remains the entry point.
+        Log.i(TAG, "UI left; removing recents task while keeping charging service");
+        finishAndRemoveTask();
     }
     @Override public void onDestroy() {
         Shizuku.removeBinderReceivedListener(received);

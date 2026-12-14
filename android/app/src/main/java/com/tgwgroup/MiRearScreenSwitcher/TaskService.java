@@ -167,9 +167,9 @@ public class TaskService extends ITaskService.Stub {
 
     @Override public String getRearPhysicalDisplayId() throws RemoteException {
         // The full OEM dump can exceed the bounded command-output limit. The viewport list
-        // contains the logical-to-physical mapping; keep pipe failure and ambiguity explicit.
+        // contains the logical-to-physical mapping; a filtered, non-empty result is required.
         String viewports = executeShellCommandWithResult(
-                "set -o pipefail; dumpsys display | grep -F 'mViewports='");
+                "dumpsys display | grep -F 'mViewports='");
         String physicalId = PhysicalDisplayId.fromDump(viewports, 1);
         if (physicalId == null) Log.w(TAG, "No unique physical ID for rear display");
         return physicalId;
