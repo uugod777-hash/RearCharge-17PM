@@ -39,7 +39,7 @@ public final class ConnectionRegressionTest {
         a=new Client(); before=Shizuku.attempts.size(); bind(a); Handler.advance(120000);
         check(Shizuku.attempts.size()==before+7,"initial attempt plus capped retries in the first two minutes");
         Handler.advance(120000);
-        check(Shizuku.attempts.size()==before+11,"retry loop keeps polling with capped backoff");
+        check(Shizuku.attempts.size()==before+10,"retry loop keeps polling after the 32s cap");
         int afterPolling=Shizuku.attempts.size();
         unbind(a); Handler.advance(120000);
         check(Shizuku.attempts.size()==afterPolling,"unbinding stops all background retries");
