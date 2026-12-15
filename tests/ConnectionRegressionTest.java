@@ -37,12 +37,31 @@ public final class ConnectionRegressionTest {
         unbind(a);
 
         a=new Client(); before=Shizuku.attempts.size(); bind(a); Handler.advance(120000);
-        check(Shizuku.attempts.size()==before+6,"one initial attempt plus exactly five bounded retries");
+        check(Shizuku.attempts.size()==before+7,"initial attempt plus capped retries in the first two minutes");
         Handler.advance(120000);
-        check(Shizuku.attempts.size()==before+6,"retry exhaustion must stop background work");
-        bind(a); check(Shizuku.attempts.size()==before+7,"new caller request can recover after retry exhaustion");
+        check(Shizuku.attempts.size()==before+11,"retry loop keeps polling with capped backoff");
+        int afterPolling=Shizuku.attempts.size();
+        unbind(a); Handler.advance(120000);
+        check(Shizuku.attempts.size()==afterPolling,"unbinding stops all background retries");
+
+        // A process already running before Shizuku starts asks the manager for a binder.
+        Shizuku.running=false; Context.lastBroadcast=null;
+        TaskServiceClient.setContext(new Context());
+        a=new Client(); before=Shizuku.attempts.size(); bind(a);
+        check(Shizuku.attempts.size()==before,"no service bind before a binder exists");
+        Intent request=Context.lastBroadcast;
+        check(request!=null,"late-start reconnect asks Shizuku for a binder");
+        check("rikka.shizuku.intent.action.REQUEST_BINDER".equals(request.getAction()),"request uses Shizuku's binder action");
+        check("moe.shizuku.privileged.api".equals(request.getPackage()),"request is scoped to the Shizuku package");
+        check(request.getComponent()!=null && "moe.shizuku.manager.receiver.ShizukuReceiver".equals(request.getComponent().getClassName()),"request names Shizuku's exported receiver");
+        Bundle extras=request.getBundleExtra("data");
+        check(extras!=null && extras.getBinder("binder")!=null,"request carries a callback binder");
+        Token fresh=new Token(); TaskServiceClient.acceptBinder(fresh); Handler.advance(300);
+        check(Shizuku.installedBinder==fresh,"fresh binder is installed into the Shizuku API");
+        check(Shizuku.attempts.size()==before+1,"fresh binder starts a service bind");
         latest().onServiceConnected(null,new Token()); Handler.drain();
-        check(a.connects==1,"recovery is actually delivered"); unbind(a);
+        check(a.connects==1,"late Shizuku start delivers the user service"); unbind(a);
+        Shizuku.running=true;
 
         a=new Client(); Shizuku.permitted=false; before=Shizuku.attempts.size(); bind(a); Handler.advance(120000);
         check(Shizuku.attempts.size()==before,"denied permission must not spin");

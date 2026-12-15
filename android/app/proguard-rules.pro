@@ -8,6 +8,12 @@
 -keep class com.tgwgroup.MiRearScreenSwitcher.ITaskService$Stub { *; }
 -keep class com.tgwgroup.MiRearScreenSwitcher.ITaskService$Stub$Proxy { *; }
 
+# TaskServiceClient binder callback is called by the Shizuku manager across processes.
+-keep class com.tgwgroup.MiRearScreenSwitcher.TaskServiceClient$* { *; }
+-keepclassmembers class com.tgwgroup.MiRearScreenSwitcher.TaskServiceClient$* {
+    protected boolean onTransact(int, android.os.Parcel, android.os.Parcel, int);
+}
+
 # TaskService
 -keep class com.tgwgroup.MiRearScreenSwitcher.TaskService { *; }
 -keepclassmembers class com.tgwgroup.MiRearScreenSwitcher.TaskService {

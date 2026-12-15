@@ -29,6 +29,7 @@ final class TaskServiceClient {
             .tag("mrss-task-service").daemon(false).processNameSuffix("task_service").debuggable(false).version(11);
     private static final String SHIZUKU_PACKAGE = "moe.shizuku.privileged.api";
     private static final String ACTION_REQUEST_BINDER = "rikka.shizuku.intent.action.REQUEST_BINDER";
+    private static final String SHIZUKU_RECEIVER = "moe.shizuku.manager.receiver.ShizukuReceiver";
     private static final String EXTRA_DATA = "data";
     private static final String EXTRA_BINDER = "binder";
     private static final long BINDER_REQUEST_INTERVAL_MS = 5000L;
@@ -38,7 +39,7 @@ final class TaskServiceClient {
     private static ServiceConnection connection;
     private static int failures;
     private static boolean listening;
-    private static long lastBinderRequestAt;
+    private static long lastBinderRequestAt = -BINDER_REQUEST_INTERVAL_MS;
     private static final Shizuku.OnBinderReceivedListener RECEIVED = () -> MAIN.post(() -> {
         failures = 0;
         connect();
@@ -105,7 +106,7 @@ final class TaskServiceClient {
             detach(true);
             binder = null;
             failures = 0;
-            lastBinderRequestAt = 0L;
+            lastBinderRequestAt = -BINDER_REQUEST_INTERVAL_MS;
             if (listening) {
                 listening = false;
                 Shizuku.removeBinderReceivedListener(RECEIVED);
@@ -164,11 +165,12 @@ final class TaskServiceClient {
     private static void requestBinderRefresh() {
         if (appContext == null) return;
         long now = SystemClock.elapsedRealtime();
-        if (lastBinderRequestAt != 0L && now - lastBinderRequestAt < BINDER_REQUEST_INTERVAL_MS) return;
+        if (now - lastBinderRequestAt < BINDER_REQUEST_INTERVAL_MS) return;
         lastBinderRequestAt = now;
         try {
             Intent intent = new Intent(ACTION_REQUEST_BINDER);
             intent.setPackage(SHIZUKU_PACKAGE);
+            intent.setComponent(new ComponentName(SHIZUKU_PACKAGE, SHIZUKU_RECEIVER));
             Bundle data = new Bundle();
             data.putBinder(EXTRA_BINDER, BINDER_CALLBACK);
             intent.putExtra(EXTRA_DATA, data);
@@ -185,7 +187,7 @@ final class TaskServiceClient {
      * it library-group only, so the call is kept direct for R8 and Lint is suppressed.
      */
     @SuppressLint("RestrictedApi")
-    private static void acceptBinder(IBinder fresh) {
+    static void acceptBinder(IBinder fresh) {
         if (CLIENTS.isEmpty() || fresh == null || !fresh.isBinderAlive() || appContext == null) return;
         if (Shizuku.pingBinder()) {
             failures = 0;
@@ -196,7 +198,7 @@ final class TaskServiceClient {
             Shizuku.onBinderReceived(fresh, appContext.getPackageName());
             Log.i(TAG, "Installed a refreshed Shizuku binder");
             failures = 0;
-            lastBinderRequestAt = 0L;
+            lastBinderRequestAt = -BINDER_REQUEST_INTERVAL_MS;
             MAIN.removeCallbacks(RETRY);
             MAIN.postDelayed(TaskServiceClient::connect, 300L);
         } catch (Throwable error) {

@@ -10,6 +10,7 @@ public final class Handler {
     public boolean post(Runnable task) { return postDelayed(task,0); }
     public boolean postDelayed(Runnable task,long delay) { queue.add(new Entry(now+delay,task)); return true; }
     public void removeCallbacks(Runnable task) { queue.removeIf(e->e.task==task); }
+    public static long now() { return now; }
     public static void drain() { advance(0); }
     public static void advance(long duration) {
         long target=now+duration; int runs=0;
