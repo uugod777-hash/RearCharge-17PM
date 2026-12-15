@@ -634,6 +634,7 @@ public class ChargingService extends Service implements SensorEventListener {
         androidx.core.content.ContextCompat.registerReceiver(this, resumeChargingReceiver, resumeFilter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         
         // 绑定TaskService
+        TaskServiceClient.setContext(this);
         bindTaskService();
         
     }

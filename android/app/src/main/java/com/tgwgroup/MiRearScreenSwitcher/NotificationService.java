@@ -160,6 +160,7 @@ public class NotificationService extends NotificationListenerService {
         Shizuku.addBinderDeadListener(binderDeadListener);
         
         // 绑定TaskService
+        TaskServiceClient.setContext(this);
         bindTaskService();
         
         // V2.4: 加载通知服务开关状态

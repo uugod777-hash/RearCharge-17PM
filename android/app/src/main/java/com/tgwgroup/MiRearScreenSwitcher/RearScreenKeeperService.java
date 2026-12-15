@@ -109,6 +109,7 @@ public class RearScreenKeeperService extends Service implements SensorEventListe
             if (rearProximity != null) Log.i(TAG, "Rear proximity sensor: " + rearProximity.getName());
             else Log.w(TAG, "Rear proximity sensor unavailable");
         }
+        TaskServiceClient.setContext(this);
         TaskServiceClient.bind(null, connection);
     }
 

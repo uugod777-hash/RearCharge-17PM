@@ -19,6 +19,8 @@ public class TaskService extends ITaskService.Stub {
     private static final String TAG = "TaskService";
     private static final String PACKAGE = BuildConfig.APPLICATION_ID;
     private static final String LAUNCHER = "com.xiaomi.subscreencenter";
+    private static final String SHIZUKU_PACKAGE = "moe.shizuku.privileged.api";
+    private static final long SHIZUKU_CLEANUP_DELAY_MS = 700L;
     private final FrameworkTasks framework;
     private final HandlerThread events = new HandlerThread("MRSS-task-events");
     private final Handler eventHandler;
@@ -27,9 +29,11 @@ public class TaskService extends ITaskService.Stub {
     private RecordingSession recording;
     private final RearPowerControl rearPower;
     private final java.util.concurrent.atomic.AtomicBoolean eventPending = new java.util.concurrent.atomic.AtomicBoolean();
+    private final java.util.concurrent.atomic.AtomicBoolean hidingShizukuTask = new java.util.concurrent.atomic.AtomicBoolean();
+    private final Runnable shizukuCleanup = this::hideBackgroundShizukuTask;
 
     @Keep public TaskService() {
-        Log.i(TAG, "TaskService v8: rear recording duration handling");
+        Log.i(TAG, "TaskService v9: hide background Shizuku recents");
         RearPowerControl power = null;
         try { power = new RearPowerControl(); }
         catch (Exception e) { Log.w(TAG, "Rear-only power control unavailable", e); }
@@ -250,7 +254,47 @@ public class TaskService extends ITaskService.Stub {
                 try { observers.getBroadcastItem(i).onTasksChanged(); } catch (RemoteException ignored) { }
             }
         } finally { observers.finishBroadcast(); eventPending.set(false); }
+        scheduleShizukuCleanup();
     };
+
+    /**
+     * Wait briefly after a transition before looking at Shizuku's task. This avoids
+     * racing an in-progress launch (the task can exist before its root is visible).
+     */
+    private void scheduleShizukuCleanup() {
+        eventHandler.removeCallbacks(shizukuCleanup);
+        eventHandler.postDelayed(shizukuCleanup, SHIZUKU_CLEANUP_DELAY_MS);
+    }
+
+    /**
+     * Shizuku's manager UI leaves an ordinary recents card behind. Remove only a
+     * background, standalone Shizuku root; its server process and our bound user
+     * service are untouched. A visible Shizuku task (including its permission UI)
+     * is never removed.
+     */
+    private void hideBackgroundShizukuTask() {
+        if (framework == null || !hidingShizukuTask.compareAndSet(false, true)) return;
+        try {
+            TaskSnapshot current = snapshot();
+            for (TaskSnapshot.Task task : current.tasks) {
+                if (SHIZUKU_PACKAGE.equals(task.packageName) && task.displayId == 0 && task.visible) return;
+            }
+            for (TaskSnapshot.Task task : current.tasks) {
+                if (!SHIZUKU_PACKAGE.equals(task.packageName) || task.displayId != 0
+                        || !current.isSingleTaskRoot(task)) continue;
+                if (executeShellCommand("am stack remove " + task.rootId)) {
+                    Log.i(TAG, "Removed background Shizuku recents task root=" + task.rootId);
+                } else {
+                    Log.w(TAG, "Could not remove background Shizuku recents task root=" + task.rootId);
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Background Shizuku recents cleanup unavailable", e);
+        } finally {
+            hidingShizukuTask.set(false);
+        }
+    }
+
     private synchronized void tasksChanged() {
         if (eventPending.compareAndSet(false, true)) eventHandler.postDelayed(notifyObservers, 150);
     }
@@ -258,7 +302,9 @@ public class TaskService extends ITaskService.Stub {
         if (observer == null || framework == null) return false;
         try {
             framework.observe(this::tasksChanged);
-            return observers.register(observer);
+            boolean registered = observers.register(observer);
+            if (registered) scheduleShizukuCleanup();
+            return registered;
         } catch (Exception e) {
             Log.w(TAG, "Task events unavailable; client may use bounded polling", e);
             return false;

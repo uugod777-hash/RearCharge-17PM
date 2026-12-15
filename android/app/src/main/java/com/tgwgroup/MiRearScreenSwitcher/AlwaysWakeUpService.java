@@ -76,6 +76,7 @@ public class AlwaysWakeUpService extends Service {
         createForegroundNotification();
         
         // 绑定TaskService
+        TaskServiceClient.setContext(this);
         bindTaskService();
     }
     
